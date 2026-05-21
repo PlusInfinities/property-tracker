@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arkansas Property Directory</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      color: #1f2933;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+    }
+    a { color: #1f77b4; }
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(31, 41, 51, 0.08);
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    label {
+      font-size: 12px;
+      color: #52606d;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    input, select, button {
+      border: 1px solid #cbd2d9;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+      background: #fff;
+    }
+    /* ── Checkbox dropdown ── */
+    .cbd-wrap { position: relative; width: 100%; }
+    .cbd-toggle {
+      width: 100%; text-align: left;
+      border: 1px solid #cbd2d9; border-radius: 6px;
+      padding: 8px 10px; font-size: 14px; color: #1f2933;
+      background: #fff; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .cbd-toggle:focus { outline: none; border-color: #1f77b4; }
+    .cbd-list {
+      position: absolute; z-index: 2000;
+      background: #fff; border: 1px solid #cbd2d9; border-radius: 6px;
+      max-height: 220px; overflow-y: auto;
+      width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      left: 0; top: calc(100% + 3px);
+    }
+    .cbd-list.hidden { display: none; }
+    .cbd-list label {
+      display: flex; align-items: center; gap: 7px;
+      padding: 6px 10px; cursor: pointer; font-size: 13px; color: #1f2933;
+      text-transform: none; letter-spacing: 0; font-weight: 400;
+    }
+    .cbd-list label:hover { background: #e8f4fd; }
+    .cbd-list input[type="checkbox"] { cursor: pointer; accent-color: #1f77b4; flex-shrink: 0; }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      border-color: #1f77b4;
+      color: #1f77b4;
+    }
+    #status {
+      color: #52606d;
+      font-size: 14px;
+      margin-top: 6px;
+    }
+    .table-wrap {
+      overflow: auto;
+      max-height: 68vh;
+      border: 1px solid #d9e2ec;
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1000px;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e4e7eb;
+      text-align: left;
+      font-size: 13px;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc;
+      z-index: 1;
+    }
+    .pager {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Arkansas Property Directory</h1>
+    <p><a href="./property_dashboard.html">Back to dashboard</a></p>
+
+    <div class="card">
+      <div class="controls">
+        <div class="control-group">
+          <label for="searchInput">Search (owner/address)</label>
+          <input id="searchInput" type="text" placeholder="Type a name or address..." />
+        </div>
+        <div class="control-group">
+          <label>Parcel Type</label>
+          <div class="cbd-wrap" id="parcelFilterWrap">
+            <button class="cbd-toggle" type="button">All <span>▾</span></button>
+            <div class="cbd-list hidden"></div>
+          </div>
+        </div>
+        <div class="control-group">
+          <label>Subdivision</label>
+          <div class="cbd-wrap" id="subdivisionFilterWrap">
+            <button class="cbd-toggle" type="button">All <span>▾</span></button>
+            <div class="cbd-list hidden"></div>
+          </div>
+        </div>
+        <div class="control-group">
+          <label for="minValueInput">Min Total Value</label>
+          <input id="minValueInput" type="number" min="0" step="1000" />
+        </div>
+        <div class="control-group">
+          <label for="maxValueInput">Max Total Value</label>
+          <input id="maxValueInput" type="number" min="0" step="1000" />
+        </div>
+        <div class="control-group">
+          <label for="rowsPerPage">Rows per page</label>
+          <select id="rowsPerPage">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="250">250</option>
+          </select>
+        </div>
+        <button id="resetBtn" type="button">Reset</button>
+      </div>
+      <div id="status">Loading CSV...</div>
+    </div>
+
+    <div class="card">
+      <div id="parcelChart" style="height: 320px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Owner</th>
+              <th>Address</th>
+              <th>Parcel Type</th>
+              <th>Subdivision</th>
+              <th>Total Value</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <div id="pageInfo">Page 1</div>
+        <div>
+          <button id="prevBtn" type="button">Prev</button>
+          <button id="nextBtn" type="button">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      allRows: [],
+      filteredRows: [],
+      page: 1
+    };
+
+    function toNumber(value) {
+      if (value === null || value === undefined) return null;
+      if (typeof value === "string" && value.trim() === "") return null;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0
+      }).format(value);
+    }
+
+    function normalizeSubdivision(value) {
+      const raw = (value || "").trim().replace(/\s+/g, " ");
+      if (!raw) return "";
+      return raw.replace(/^\d+(?:-\d+)+(?:\s+|$)/, "").trim();
+    }
+
+    function setStatus(text) {
+      document.getElementById("status").textContent = text;
+    }
+
+    function enrichRows(rows, parcelLookup) {
+      return rows.map((r) => {
+        const totalValue = toNumber(r.totalvalue);
+        if (totalValue === null) return null;
+        const code = (r.parceltype || "Unknown").trim() || "Unknown";
+        return {
+          owner: (r.ownername || "").trim(),
+          address: (r.adrlabel || "").trim(),
+          parcelType: parcelLookup[code] || code,
+          subdivision: normalizeSubdivision(r.subdivision),
+          totalValue
+        };
+      }).filter((r) => r !== null);
+    }
+
+    function setSelectOptions(wrapId, values) {
+      document.querySelector('#' + wrapId + ' .cbd-list').innerHTML =
+        values.map((v) => `<label><input type="checkbox" value="${v}"> ${v}</label>`).join("");
+    }
+
+    function initializeFilters() {
+      const parcelTypes = [...new Set(state.allRows.map((r) => r.parcelType))].sort();
+      const subdivisions = [...new Set(state.allRows.map((r) => r.subdivision).filter(Boolean))].sort();
+      setSelectOptions("parcelFilterWrap", parcelTypes);
+      setSelectOptions("subdivisionFilterWrap", subdivisions);
+
+      const min = Math.min(...state.allRows.map((r) => r.totalValue));
+      const max = Math.max(...state.allRows.map((r) => r.totalValue));
+      document.getElementById("minValueInput").value = Math.floor(min);
+      document.getElementById("maxValueInput").value = Math.ceil(max);
+    }
+
+    function getRowsPerPage() {
+      return Number(document.getElementById("rowsPerPage").value);
+    }
+
+    function applyFilters(resetPage = true) {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const parcels = getCbdValues("parcelFilterWrap");
+      const subdivisions = getCbdValues("subdivisionFilterWrap");
+      const min = toNumber(document.getElementById("minValueInput").value);
+      const max = toNumber(document.getElementById("maxValueInput").value);
+
+      state.filteredRows = state.allRows.filter((r) => {
+        if (q) {
+          const haystack = `${r.owner} ${r.address}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        if (parcels.length > 0 && !parcels.includes(r.parcelType)) return false;
+        if (subdivisions.length > 0 && !subdivisions.includes(r.subdivision)) return false;
+        if (min !== null && r.totalValue < min) return false;
+        if (max !== null && r.totalValue > max) return false;
+        return true;
+      });
+
+      if (resetPage) state.page = 1;
+      renderTable();
+      renderChart();
+      setStatus(`Showing ${state.filteredRows.length.toLocaleString("en-US")} records.`);
+    }
+
+    function renderTable() {
+      const rowsPerPage = getRowsPerPage();
+      const totalPages = Math.max(1, Math.ceil(state.filteredRows.length / rowsPerPage));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * rowsPerPage;
+      const pageRows = state.filteredRows.slice(start, start + rowsPerPage);
+
+      const body = document.getElementById("tableBody");
+      body.innerHTML = pageRows.map((r) => `
+        <tr>
+          <td>${r.owner}</td>
+          <td>${r.address}</td>
+          <td>${r.parcelType}</td>
+          <td>${r.subdivision || "-"}</td>
+          <td>${formatCurrency(r.totalValue)}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("pageInfo").textContent =
+        `Page ${state.page} of ${totalPages} (${state.filteredRows.length.toLocaleString("en-US")} records)`;
+    }
+
+    function renderChart() {
+      const bucket = {};
+      state.filteredRows.forEach((r) => {
+        if (!bucket[r.parcelType]) bucket[r.parcelType] = 0;
+        bucket[r.parcelType] += 1;
+      });
+      const entries = Object.entries(bucket).sort((a, b) => b[1] - a[1]);
+      Plotly.newPlot("parcelChart", [{
+        x: entries.map((e) => e[0]),
+        y: entries.map((e) => e[1]),
+        type: "bar",
+        marker: { color: "#1f77b4" },
+        hovertemplate: "Parcel Type: %{x}<br>Count: %{y}<extra></extra>"
+      }], {
+        title: "Filtered Record Count by Parcel Type",
+        xaxis: { title: "Parcel Type" },
+        yaxis: { title: "Record Count" },
+        margin: { t: 45, l: 50, r: 15, b: 60 }
+      }, { responsive: true });
+    }
+
+    /* ── Checkbox dropdown helpers ── */
+    function updateCbdLabel(wrap) {
+      const n = wrap.querySelectorAll('input[type=checkbox]:checked').length;
+      wrap.querySelector('.cbd-toggle').innerHTML = (n === 0 ? 'All' : n + ' selected') + ' <span>▾</span>';
+    }
+    function getCbdValues(wrapId) {
+      return Array.from(document.querySelectorAll('#' + wrapId + ' input[type=checkbox]:checked')).map(cb => cb.value);
+    }
+    function initCbd(wrapId, onChange) {
+      const wrap = document.getElementById(wrapId);
+      const btn = wrap.querySelector('.cbd-toggle');
+      const list = wrap.querySelector('.cbd-list');
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        document.querySelectorAll('.cbd-list').forEach(l => { if (l !== list) l.classList.add('hidden'); });
+        list.classList.toggle('hidden');
+      });
+      list.addEventListener('click', e => e.stopPropagation());
+      list.addEventListener('change', () => { updateCbdLabel(wrap); onChange(); });
+      document.addEventListener('click', () => list.classList.add('hidden'));
+    }
+    function resetCbd(wrapId) {
+      const wrap = document.getElementById(wrapId);
+      wrap.querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = false);
+      updateCbdLabel(wrap);
+    }
+
+    function attachListeners() {
+      document.getElementById("searchInput").addEventListener("input", () => applyFilters(true));
+      initCbd("parcelFilterWrap", () => applyFilters(true));
+      initCbd("subdivisionFilterWrap", () => applyFilters(true));
+      document.getElementById("minValueInput").addEventListener("input", () => applyFilters(true));
+      document.getElementById("maxValueInput").addEventListener("input", () => applyFilters(true));
+      document.getElementById("rowsPerPage").addEventListener("change", () => applyFilters(true));
+      document.getElementById("prevBtn").addEventListener("click", () => {
+        state.page = Math.max(1, state.page - 1);
+        renderTable();
+      });
+      document.getElementById("nextBtn").addEventListener("click", () => {
+        const totalPages = Math.max(1, Math.ceil(state.filteredRows.length / getRowsPerPage()));
+        state.page = Math.min(totalPages, state.page + 1);
+        renderTable();
+      });
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        document.getElementById("searchInput").value = "";
+        resetCbd("parcelFilterWrap");
+        resetCbd("subdivisionFilterWrap");
+        const min = Math.min(...state.allRows.map((r) => r.totalValue));
+        const max = Math.max(...state.allRows.map((r) => r.totalValue));
+        document.getElementById("minValueInput").value = Math.floor(min);
+        document.getElementById("maxValueInput").value = Math.ceil(max);
+        document.getElementById("rowsPerPage").value = "50";
+        applyFilters(true);
+      });
+    }
+
+    async function loadCsv() {
+      const response = await fetch("./arkansas_properties_trimmed.csv", { cache: "no-store" });
+      if (!response.ok) throw new Error(`Failed CSV load (${response.status})`);
+      const text = await response.text();
+      return new Promise((resolve, reject) => {
+        Papa.parse(text, {
+          header: true,
+          skipEmptyLines: true,
+          complete: (results) => resolve(results.data),
+          error: (err) => reject(err)
+        });
+      });
+    }
+
+    async function loadParcelLookup() {
+      try {
+        const response = await fetch("./parcel_type_reference.csv", { cache: "no-store" });
+        if (!response.ok) return {};
+        const text = await response.text();
+        return new Promise((resolve) => {
+          Papa.parse(text, {
+            header: true,
+            skipEmptyLines: true,
+            complete: (results) => resolve(
+              Object.fromEntries(results.data.map((r) => [r.code.trim(), r.description.trim()]))
+            )
+          });
+        });
+      } catch {
+        return {};
+      }
+    }
+
+    async function bootstrap() {
+      try {
+        const [rows, parcelLookup] = await Promise.all([loadCsv(), loadParcelLookup()]);
+        state.allRows = enrichRows(rows, parcelLookup);
+        initializeFilters();
+        attachListeners();
+        applyFilters(true);
+      } catch (err) {
+        setStatus("Failed to load CSV. Run a local web server from this folder.");
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  extractor:
+    build: .
+    volumes:
+      - data:/app/data
+    command: python extract_arkansas_properties.py
+
+  trimmer:
+    build: .
+    volumes:
+      - data:/app/data
+    command: python trim_csv_columns.py
+
+volumes:
+  data:

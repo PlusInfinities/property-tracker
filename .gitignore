@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Data files (large / generated outputs)
+arkansas_properties.csv
+arkansas_properties.json
+arkansas_properties_trimmed.csv
+countypay_data.csv
+countypay_data_trimmed.csv
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

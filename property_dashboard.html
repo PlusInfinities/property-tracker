@@ -1,0 +1,628 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arkansas Property Dashboard</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      color: #1f2933;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 28px;
+    }
+    .controls {
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(31, 41, 51, 0.08);
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 180px;
+    }
+    .control-group label {
+      color: #52606d;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .control-group input,
+    .control-group select,
+    button {
+      border: 1px solid #cbd2d9;
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 14px;
+      background: #fff;
+    }
+    /* ── Checkbox dropdown ── */
+    .cbd-wrap { position: relative; width: 100%; }
+    .cbd-toggle {
+      width: 100%; text-align: left;
+      border: 1px solid #cbd2d9; border-radius: 6px;
+      padding: 7px 9px; font-size: 14px; color: #1f2933;
+      background: #fff; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .cbd-toggle:focus { outline: none; border-color: #1f77b4; }
+    .cbd-list {
+      position: absolute; z-index: 2000;
+      background: #fff; border: 1px solid #cbd2d9; border-radius: 6px;
+      max-height: 220px; overflow-y: auto;
+      width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      left: 0; top: calc(100% + 3px);
+    }
+    .cbd-list.hidden { display: none; }
+    .cbd-list label {
+      display: flex; align-items: center; gap: 7px;
+      padding: 6px 10px; cursor: pointer; font-size: 13px; color: #1f2933;
+      text-transform: none; letter-spacing: 0; font-weight: 400;
+    }
+    .cbd-list label:hover { background: #e8f4fd; }
+    .cbd-list input[type="checkbox"] { cursor: pointer; accent-color: #1f77b4; flex-shrink: 0; }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      border-color: #1f77b4;
+      color: #1f77b4;
+    }
+    .slider-value {
+      font-size: 12px;
+      color: #52606d;
+    }
+    .range-group {
+      min-width: 340px;
+    }
+    .range-values {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: #52606d;
+    }
+    .range-slider {
+      position: relative;
+      height: 34px;
+      display: flex;
+      align-items: center;
+    }
+    .range-slider-track,
+    .range-slider-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 6px;
+      border-radius: 999px;
+    }
+    .range-slider-track {
+      background: #d9e2ec;
+    }
+    .range-slider-fill {
+      background: #1f77b4;
+      left: 0%;
+      right: 0%;
+    }
+    .range-slider input[type="range"] {
+      position: absolute;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      pointer-events: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .range-slider input[type="range"]::-webkit-slider-thumb {
+      pointer-events: auto;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #1f77b4;
+      cursor: pointer;
+    }
+    .range-slider input[type="range"]::-moz-range-thumb {
+      pointer-events: auto;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #1f77b4;
+      cursor: pointer;
+    }
+    .controls small {
+      color: #52606d;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: 0 2px 8px rgba(31, 41, 51, 0.08);
+    }
+    .label {
+      font-size: 12px;
+      color: #52606d;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+    .value {
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .chart {
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 8px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(31, 41, 51, 0.08);
+    }
+    #status {
+      color: #52606d;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Arkansas Property Values Dashboard</h1>
+    <p>
+      <a href="./property_directory.html">Open property directory (phonebook view)</a>
+      &nbsp;Â·&nbsp;
+      <a href="./property_map.html">Open interactive property map</a>
+    </p>
+    <div class="controls">
+      <div class="control-group">
+        <label>Parcel Type</label>
+        <div class="cbd-wrap" id="parcelFilterWrap">
+          <button class="cbd-toggle" type="button">All <span>▾</span></button>
+          <div class="cbd-list hidden"></div>
+        </div>
+      </div>
+      <div class="control-group range-group">
+        <label>Total Value Range</label>
+        <div class="range-slider">
+          <div class="range-slider-track"></div>
+          <div class="range-slider-fill" id="rangeSliderFill"></div>
+          <input type="range" id="minValueFilter" min="0" max="1000000" step="1000" value="0" />
+          <input type="range" id="maxValueFilter" min="0" max="1000000" step="1000" value="1000000" />
+        </div>
+        <div class="range-values">
+          <span class="slider-value" id="minValueLabel">$0</span>
+          <span class="slider-value" id="maxValueLabel">$1,000,000</span>
+        </div>
+      </div>
+      <button id="resetFiltersBtn" type="button">Reset Filters</button>
+      <small>Auto-loads `arkansas_properties_trimmed.csv` when served via local web server.</small>
+      <span id="status">Waiting for CSV...</span>
+    </div>
+
+    <div class="metrics">
+      <div class="card"><div class="label">Records</div><div class="value" id="metricCount">-</div></div>
+      <div class="card"><div class="label">Average Total Value</div><div class="value" id="metricAvg">-</div></div>
+      <div class="card"><div class="label">Median Total Value</div><div class="value" id="metricMedian">-</div></div>
+      <div class="card"><div class="label">Min Total Value</div><div class="value" id="metricMin">-</div></div>
+      <div class="card"><div class="label">Max Total Value</div><div class="value" id="metricMax">-</div></div>
+    </div>
+
+    <div class="chart"><div id="histogram" style="height: 420px;"></div></div>
+    <div class="chart"><div id="parcelTypeBar" style="height: 420px;"></div></div>
+    <div class="chart"><div id="subdivisionBar" style="height: 420px;"></div></div>
+    <div class="chart"><div id="yearTrend" style="height: 420px;"></div></div>
+  </div>
+
+  <script>
+    const state = {
+      allRows: [],
+      minTotalValue: 0,
+      maxTotalValue: 1000000
+    };
+
+    function toNumber(value) {
+      if (value === null || value === undefined) return null;
+      if (typeof value === "string" && value.trim() === "") return null;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0
+      }).format(value);
+    }
+
+    function median(values) {
+      if (!values.length) return null;
+      const sorted = [...values].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 === 0
+        ? (sorted[mid - 1] + sorted[mid]) / 2
+        : sorted[mid];
+    }
+
+    function updateMetric(id, text) {
+      document.getElementById(id).textContent = text;
+    }
+
+    function setStatus(text) {
+      document.getElementById("status").textContent = text;
+    }
+
+    function getRowYear(row) {
+      const ts = toNumber(row.sourcedate);
+      if (ts === null) return null;
+      const year = new Date(ts).getUTCFullYear();
+      return Number.isFinite(year) ? year : null;
+    }
+
+    function normalizeSubdivision(value) {
+      const raw = (value || "").trim().replace(/\s+/g, " ");
+      if (!raw) return "";
+      // Remove leading map/section prefixes like "23-09-27 ".
+      return raw.replace(/^\d+(?:-\d+)+(?:\s+|$)/, "").trim();
+    }
+
+    function enrichRows(rows, parcelLookup) {
+      return rows
+        .map((r) => {
+          const totalValue = toNumber(r.totalvalue);
+          if (totalValue === null || totalValue <= 0) return null;
+          const code = (r.parceltype || "Unknown").trim() || "Unknown";
+          return {
+            ...r,
+            totalValue,
+            parceltype: parcelLookup[code] || code,
+            subdivision: normalizeSubdivision(r.subdivision),
+            year: getRowYear(r)
+          };
+        })
+        .filter((r) => r !== null);
+    }
+
+    function populateFilterOptions(rows) {
+      const parcelTypes = [...new Set(rows.map((r) => r.parceltype))].sort();
+      document.querySelector('#parcelFilterWrap .cbd-list').innerHTML =
+        parcelTypes.map((pt) => `<label><input type="checkbox" value="${pt}"> ${pt}</label>`).join("");
+      initCbd('parcelFilterWrap', () => applyFiltersAndRender());
+    }
+
+    function syncSliderLabels() {
+      const minValue = Number(document.getElementById("minValueFilter").value);
+      const maxValue = Number(document.getElementById("maxValueFilter").value);
+      document.getElementById("minValueLabel").textContent = formatCurrency(minValue);
+      document.getElementById("maxValueLabel").textContent = formatCurrency(maxValue);
+      updateSliderFill(minValue, maxValue);
+    }
+
+    function updateSliderFill(minValue, maxValue) {
+      const sliderMin = state.minTotalValue;
+      const sliderMax = state.maxTotalValue;
+      const span = sliderMax - sliderMin || 1;
+      const leftPct = ((minValue - sliderMin) / span) * 100;
+      const rightPct = 100 - ((maxValue - sliderMin) / span) * 100;
+      const fill = document.getElementById("rangeSliderFill");
+      fill.style.left = `${leftPct}%`;
+      fill.style.right = `${rightPct}%`;
+    }
+
+    function setupValueSliders(rows) {
+      const values = rows.map((r) => r.totalValue);
+      const dataMin = Math.min(...values);
+      const dataMax = Math.max(...values);
+      const roundedMin = Math.floor(dataMin / 1000) * 1000;
+      const roundedMax = Math.ceil(dataMax / 1000) * 1000;
+
+      state.minTotalValue = roundedMin;
+      state.maxTotalValue = roundedMax;
+
+      const minSlider = document.getElementById("minValueFilter");
+      const maxSlider = document.getElementById("maxValueFilter");
+
+      minSlider.min = String(roundedMin);
+      minSlider.max = String(roundedMax);
+      minSlider.value = String(roundedMin);
+
+      maxSlider.min = String(roundedMin);
+      maxSlider.max = String(roundedMax);
+      maxSlider.value = String(roundedMax);
+
+      syncSliderLabels();
+    }
+
+    function getFilteredRows() {
+      const selectedTypes = getCbdValues('parcelFilterWrap');
+      const minValue = Number(document.getElementById("minValueFilter").value);
+      const maxValue = Number(document.getElementById("maxValueFilter").value);
+
+      return state.allRows.filter((r) => {
+        if (selectedTypes.length > 0 && !selectedTypes.includes(r.parceltype)) return false;
+        if (r.totalValue < minValue) return false;
+        if (r.totalValue > maxValue) return false;
+        return true;
+      });
+    }
+
+    function buildDashboard(rows) {
+      const cleanRows = rows.filter((r) => r.totalValue !== undefined && r.totalValue !== null);
+      const totalValues = cleanRows.map((r) => r.totalValue).filter((v) => v !== null);
+
+      if (!totalValues.length) {
+        setStatus("No rows match the current filters.");
+        updateMetric("metricCount", "0");
+        updateMetric("metricAvg", "-");
+        updateMetric("metricMedian", "-");
+        updateMetric("metricMin", "-");
+        updateMetric("metricMax", "-");
+        Plotly.purge("histogram");
+        Plotly.purge("parcelTypeBar");
+        Plotly.purge("subdivisionBar");
+        Plotly.purge("yearTrend");
+        return;
+      }
+
+      const avg = totalValues.reduce((sum, val) => sum + val, 0) / totalValues.length;
+      const med = median(totalValues);
+      const min = Math.min(...totalValues);
+      const max = Math.max(...totalValues);
+
+      updateMetric("metricCount", totalValues.length.toLocaleString("en-US"));
+      updateMetric("metricAvg", formatCurrency(avg));
+      updateMetric("metricMedian", formatCurrency(med));
+      updateMetric("metricMin", formatCurrency(min));
+      updateMetric("metricMax", formatCurrency(max));
+
+      Plotly.newPlot("histogram", [{
+        x: totalValues,
+        type: "histogram",
+        nbinsx: 50,
+        marker: { color: "#1f77b4" },
+        hovertemplate: "Value range: %{x}<br>Count: %{y}<extra></extra>"
+      }], {
+        title: "Distribution of Total Property Value",
+        xaxis: { title: "Total Value (USD)" },
+        yaxis: { title: "Record Count" },
+        margin: { t: 50, l: 60, r: 20, b: 60 }
+      }, { responsive: true });
+
+      const parcelMap = {};
+      cleanRows.forEach((r) => {
+        const key = r.parceltype;
+        const value = r.totalValue;
+        if (!parcelMap[key]) parcelMap[key] = [];
+        parcelMap[key].push(value);
+      });
+
+      const parcelStats = Object.entries(parcelMap).map(([parcelType, values]) => ({
+        parcelType,
+        avg: values.reduce((s, v) => s + v, 0) / values.length,
+        count: values.length
+      })).sort((a, b) => b.avg - a.avg);
+
+      Plotly.newPlot("parcelTypeBar", [{
+        x: parcelStats.map((p) => p.parcelType),
+        y: parcelStats.map((p) => p.avg),
+        type: "bar",
+        marker: { color: "#2ca02c" },
+        customdata: parcelStats.map((p) => p.count),
+        hovertemplate: "Parcel Type: %{x}<br>Avg Value: %{y:$,.0f}<br>Records: %{customdata}<extra></extra>"
+      }], {
+        title: "Average Total Value by Parcel Type",
+        xaxis: { title: "Parcel Type" },
+        yaxis: { title: "Average Total Value (USD)" },
+        margin: { t: 50, l: 60, r: 20, b: 60 }
+      }, { responsive: true });
+
+      const subdivisionMap = {};
+      cleanRows.forEach((r) => {
+        const name = r.subdivision;
+        if (!name) return;
+        const value = r.totalValue;
+        if (!subdivisionMap[name]) subdivisionMap[name] = [];
+        subdivisionMap[name].push(value);
+      });
+
+      const topSubdivisions = Object.entries(subdivisionMap)
+        .map(([name, values]) => ({
+          name,
+          avg: values.reduce((s, v) => s + v, 0) / values.length,
+          count: values.length
+        }))
+        .filter((s) => s.count >= 5)
+        .sort((a, b) => b.avg - a.avg)
+        .slice(0, 15);
+
+      Plotly.newPlot("subdivisionBar", [{
+        x: topSubdivisions.map((s) => s.avg).reverse(),
+        y: topSubdivisions.map((s) => s.name).reverse(),
+        type: "bar",
+        orientation: "h",
+        marker: { color: "#ff7f0e" },
+        customdata: topSubdivisions.map((s) => s.count).reverse(),
+        hovertemplate: "Subdivision: %{y}<br>Avg Value: %{x:$,.0f}<br>Records: %{customdata}<extra></extra>"
+      }], {
+        title: "Top Subdivisions by Average Total Value (min 5 records)",
+        xaxis: { title: "Average Total Value (USD)" },
+        yaxis: { title: "Subdivision" },
+        margin: { t: 50, l: 230, r: 20, b: 60 }
+      }, { responsive: true });
+
+      const byYear = {};
+      cleanRows.forEach((r) => {
+        const year = r.year;
+        const value = r.totalValue;
+        if (year === null) return;
+        if (!byYear[year]) byYear[year] = [];
+        byYear[year].push(value);
+      });
+
+      const years = Object.keys(byYear).map(Number).sort((a, b) => a - b);
+      const mediansByYear = years.map((y) => median(byYear[y]));
+      const countsByYear = years.map((y) => byYear[y].length);
+
+      Plotly.newPlot("yearTrend", [{
+        x: years,
+        y: mediansByYear,
+        mode: "lines+markers",
+        type: "scatter",
+        line: { color: "#9467bd", width: 3 },
+        customdata: countsByYear,
+        hovertemplate: "Year: %{x}<br>Median Value: %{y:$,.0f}<br>Records: %{customdata}<extra></extra>"
+      }], {
+        title: "Median Total Value by Source Year",
+        xaxis: { title: "Year" },
+        yaxis: { title: "Median Total Value (USD)" },
+        margin: { t: 50, l: 60, r: 20, b: 60 }
+      }, { responsive: true });
+
+      setStatus(`Dashboard loaded. Showing ${totalValues.length.toLocaleString("en-US")} records.`);
+    }
+
+    function applyFiltersAndRender(activeHandle) {
+      const minSlider = document.getElementById("minValueFilter");
+      const maxSlider = document.getElementById("maxValueFilter");
+      if (Number(minSlider.value) > Number(maxSlider.value)) {
+        if (activeHandle === "max") {
+          minSlider.value = maxSlider.value;
+        } else {
+          maxSlider.value = minSlider.value;
+        }
+      }
+      syncSliderLabels();
+      const filteredRows = getFilteredRows();
+      buildDashboard(filteredRows);
+    }
+
+    function parseCsvText(csvText) {
+      return new Promise((resolve, reject) => {
+        Papa.parse(csvText, {
+          header: true,
+          skipEmptyLines: true,
+          complete: (results) => resolve(results.data),
+          error: (err) => reject(err)
+        });
+      });
+    }
+
+    async function loadCsvFromServer() {
+      const response = await fetch("./arkansas_properties_trimmed.csv", { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`Server returned ${response.status} while loading CSV.`);
+      }
+      const csvText = await response.text();
+      return parseCsvText(csvText);
+    }
+
+    const PARCEL_TYPE_LOOKUP = {
+      "AI": "Agriculture - Improved",
+      "AV": "Agriculture - Vacant",
+      "AM": "Agriculture - Miscellaneous",
+      "RI": "Residential - Improved",
+      "RM": "Residential - Miscellaneous",
+      "RV": "Residential - Vacant",
+      "CI": "Commercial - Improved",
+      "CM": "Commercial - Miscellaneous",
+      "CV": "Commercial - Vacant",
+      "II": "Industrial - Improved",
+      "IM": "Industrial - Miscellaneous",
+      "IV": "Industrial - Vacant",
+      "PS": "Public Service",
+      "EX": "Exempt",
+      "MN": "Mineral",
+      "MH": "Mobile Home Only",
+      "IO": "Improvement Only",
+      "VP": "Void Parcel",
+      "RC": "Reference Card"
+    };
+
+    async function loadParcelLookup() {
+      return PARCEL_TYPE_LOOKUP;
+    }
+
+    function initializeDashboard(rows, parcelLookup) {
+      state.allRows = enrichRows(rows, parcelLookup);
+      populateFilterOptions(state.allRows);
+      setupValueSliders(state.allRows);
+      applyFiltersAndRender();
+    }
+
+    /* ── Checkbox dropdown helpers ── */
+    function updateCbdLabel(wrap) {
+      const n = wrap.querySelectorAll('input[type=checkbox]:checked').length;
+      wrap.querySelector('.cbd-toggle').innerHTML = (n === 0 ? 'All' : n + ' selected') + ' <span>▾</span>';
+    }
+    function getCbdValues(wrapId) {
+      return Array.from(document.querySelectorAll('#' + wrapId + ' input[type=checkbox]:checked')).map(cb => cb.value);
+    }
+    function initCbd(wrapId, onChange) {
+      const wrap = document.getElementById(wrapId);
+      const btn = wrap.querySelector('.cbd-toggle');
+      const list = wrap.querySelector('.cbd-list');
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        document.querySelectorAll('.cbd-list').forEach(l => { if (l !== list) l.classList.add('hidden'); });
+        list.classList.toggle('hidden');
+      });
+      list.addEventListener('click', e => e.stopPropagation());
+      list.addEventListener('change', () => { updateCbdLabel(wrap); onChange(); });
+      document.addEventListener('click', () => list.classList.add('hidden'));
+    }
+    function resetCbd(wrapId) {
+      const wrap = document.getElementById(wrapId);
+      wrap.querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = false);
+      updateCbdLabel(wrap);
+    }
+
+    document.getElementById("minValueFilter").addEventListener("input", () => applyFiltersAndRender("min"));
+    document.getElementById("maxValueFilter").addEventListener("input", () => applyFiltersAndRender("max"));
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      resetCbd('parcelFilterWrap');
+      document.getElementById("minValueFilter").value = String(state.minTotalValue);
+      document.getElementById("maxValueFilter").value = String(state.maxTotalValue);
+      applyFiltersAndRender();
+    });
+
+    async function bootstrap() {
+      try {
+        setStatus("Loading CSV from local server...");
+        const [rows, parcelLookup] = await Promise.all([loadCsvFromServer(), loadParcelLookup()]);
+        initializeDashboard(rows, parcelLookup);
+      } catch (error) {
+        setStatus("Auto-load failed. Run a local web server in this folder.");
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
+

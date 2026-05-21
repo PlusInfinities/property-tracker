@@ -1,0 +1,20 @@
+code,description
+AI,Agriculture - Improved
+AV,Agriculture - Vacant
+AM,Agriculture - Miscellaneous
+RI,Residential - Improved
+RM,Residential - Miscellaneous
+RV,Residential - Vacant
+CI,Commercial - Improved
+CM,Commercial - Miscellaneous
+CV,Commercial - Vacant
+II,Industrial - Improved
+IM,Industrial - Miscellaneous
+IV,Industrial - Vacant
+PS,Public Service
+EX,Exempt
+MN,Mineral
+MH,Mobile Home Only
+IO,Improvement Only
+VP,Void Parcel
+RC,Reference Card

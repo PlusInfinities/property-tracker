@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nashville, AR Property Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html { height: 100%; font-family: Arial, sans-serif; background: #1f2933; }
+
+    #map { position: absolute; inset: 0; }
+
+    /* ── Loading overlay ── */
+    #loader {
+      position: absolute; inset: 0; z-index: 9999;
+      background: rgba(31,41,51,0.88);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: #fff; gap: 14px;
+    }
+    #loader.hidden { display: none; }
+    .spinner {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 4px solid rgba(255,255,255,0.2);
+      border-top-color: #63b3ed;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Side panel ── */
+    #panel {
+      position: absolute; top: 10px; left: 10px; z-index: 1000;
+      background: #fff; border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+      width: 270px;
+    }
+    #panel-header {
+      background: #2b6cb0; color: #fff; padding: 12px 14px;
+      border-radius: 12px 12px 0 0;
+    }
+    #panel-header h2 { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+    #panel-header p { font-size: 11px; opacity: 0.8; }
+    #panel-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+    .field-label {
+      font-size: 10px; font-weight: 700; color: #52606d;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    select, input[type="text"] {
+      width: 100%; border: 1px solid #cbd2d9; border-radius: 6px;
+      padding: 6px 8px; font-size: 13px; color: #1f2933;
+      background: #f9fafb;
+    }
+    select:focus, input[type="text"]:focus {
+      outline: none; border-color: #2b6cb0;
+    }
+    /* ── Checkbox dropdown ── */
+    .cbd-wrap { position: relative; width: 100%; }
+    .cbd-toggle {
+      width: 100%; text-align: left;
+      border: 1px solid #cbd2d9; border-radius: 6px;
+      padding: 6px 8px; font-size: 12px; color: #1f2933;
+      background: #f9fafb; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .cbd-toggle:focus { outline: none; border-color: #2b6cb0; }
+    .cbd-list {
+      position: absolute; z-index: 2000;
+      background: #fff; border: 1px solid #cbd2d9; border-radius: 6px;
+      max-height: 180px; overflow-y: auto;
+      width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      left: 0; top: calc(100% + 3px);
+    }
+    .cbd-list.hidden { display: none; }
+    .cbd-list label {
+      display: flex; align-items: center; gap: 7px;
+      padding: 5px 9px; cursor: pointer; font-size: 12px; color: #1f2933;
+      text-transform: none; letter-spacing: 0; font-weight: 400;
+    }
+    .cbd-list label:hover { background: #ebf8ff; }
+    .cbd-list input[type="checkbox"] { cursor: pointer; accent-color: #2b6cb0; flex-shrink: 0; }
+
+    .range-row {
+      display: flex; gap: 6px; align-items: center;
+      font-size: 11px; color: #52606d;
+    }
+    .range-row input[type="range"] {
+      flex: 1; accent-color: #2b6cb0; cursor: pointer;
+    }
+    .range-val {
+      min-width: 62px; text-align: right; font-weight: 600; color: #1f2933;
+    }
+
+    #count-badge {
+      display: inline-block; background: #ebf8ff; color: #2b6cb0;
+      border: 1px solid #bee3f8; border-radius: 20px;
+      padding: 3px 10px; font-size: 12px; font-weight: 700;
+    }
+
+    #resetBtn {
+      width: 100%; padding: 8px; border-radius: 6px; border: none;
+      background: #2b6cb0; color: #fff; font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: background 0.15s;
+    }
+    #resetBtn:hover { background: #2c5282; }
+
+    #dashLink {
+      display: block; text-align: center; font-size: 12px;
+      color: #2b6cb0; text-decoration: none; padding-top: 2px;
+    }
+    #dashLink:hover { text-decoration: underline; }
+
+    /* ── Legend ── */
+    #legend {
+      position: absolute; bottom: 28px; right: 10px; z-index: 1000;
+      background: #fff; border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      padding: 12px 14px; font-size: 11px; min-width: 170px;
+    }
+    #legend strong { display: block; margin-bottom: 7px; font-size: 12px; color: #1f2933; }
+    .legend-item { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+    .legend-swatch {
+      width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0;
+      border: 1px solid rgba(0,0,0,0.2);
+    }
+
+    /* ── Popup ── */
+    .leaflet-popup-content { font-size: 13px; line-height: 1.5; min-width: 200px; }
+    .popup-owner { font-weight: 700; font-size: 14px; color: #1a365d; margin-bottom: 4px; }
+    .popup-addr { color: #52606d; margin-bottom: 6px; }
+    .popup-grid { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+    .popup-key { color: #718096; }
+    .popup-val { font-weight: 600; }
+    .popup-type-badge {
+      display: inline-block; border-radius: 4px;
+      padding: 1px 6px; font-size: 11px; font-weight: 700;
+      color: #fff; margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="spinner"></div>
+  <div style="font-size:15px;font-weight:600;">Loading property data…</div>
+  <div style="font-size:12px;opacity:0.7;">Nashville, AR parcels</div>
+</div>
+
+<div id="map"></div>
+
+<!-- ── Control panel ── -->
+<div id="panel">
+  <div id="panel-header">
+    <h2>Nashville, AR Property Map</h2>
+    <p>Howard County · Parcel boundaries</p>
+  </div>
+  <div id="panel-body">
+
+    <div>
+      <div class="field-label">Visible parcels</div>
+      <span id="count-badge">—</span>
+    </div>
+
+    <div>
+      <div class="field-label">Search owner / address</div>
+      <input type="text" id="searchInput" placeholder="e.g. Smith, 220 Sunnyside" />
+    </div>
+
+    <div>
+      <div class="field-label">Parcel type</div>
+      <div class="cbd-wrap" id="typeFilterWrap">
+        <button class="cbd-toggle" type="button">All <span>▾</span></button>
+        <div class="cbd-list hidden"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="field-label">Subdivision</div>
+      <div class="cbd-wrap" id="subdivisionFilterWrap">
+        <button class="cbd-toggle" type="button">All <span>▾</span></button>
+        <div class="cbd-list hidden"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="field-label">Min total value</div>
+      <div class="range-row">
+        <input type="range" id="minVal" min="0" max="5000000" step="5000" value="0" />
+        <span class="range-val" id="minValLabel">$0</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="field-label">Max total value</div>
+      <div class="range-row">
+        <input type="range" id="maxVal" min="0" max="5000000" step="5000" value="5000000" />
+        <span class="range-val" id="maxValLabel">$5M</span>
+      </div>
+    </div>
+
+    <button id="resetBtn">Reset Filters</button>
+    <a id="dashLink" href="./property_dashboard.html">← Open Chart Dashboard</a>
+  </div>
+</div>
+
+<!-- ── Legend ── -->
+<div id="legend">
+  <strong>Parcel Type</strong>
+</div>
+
+<script>
+  /* ── Constants ── */
+  const NASHVILLE_CENTER = [33.9468, -93.8469];
+  const MAX_BOUNDS = L.latLngBounds([33.75, -94.10], [34.15, -93.55]);
+
+  const TYPE_META = {
+    AI: { label: 'Agriculture – Improved',  color: '#276749' },
+    AV: { label: 'Agriculture – Vacant',    color: '#9ae6b4' },
+    AM: { label: 'Agriculture – Misc',      color: '#c6f6d5' },
+    RI: { label: 'Residential – Improved',  color: '#2b6cb0' },
+    RM: { label: 'Residential – Misc',      color: '#90cdf4' },
+    RV: { label: 'Residential – Vacant',    color: '#63b3ed' },
+    CI: { label: 'Commercial – Improved',   color: '#c05621' },
+    CM: { label: 'Commercial – Misc',       color: '#fbd38d' },
+    CV: { label: 'Commercial – Vacant',     color: '#f6ad55' },
+    II: { label: 'Industrial – Improved',   color: '#822727' },
+    IM: { label: 'Industrial – Misc',       color: '#fc8181' },
+    IV: { label: 'Industrial – Vacant',     color: '#feb2b2' },
+    PS: { label: 'Public Service',          color: '#553c9a' },
+    EX: { label: 'Exempt',                  color: '#718096' },
+    MH: { label: 'Mobile Home Only',        color: '#2c7a7b' },
+    MN: { label: 'Mineral',                 color: '#744210' },
+    IO: { label: 'Improvement Only',        color: '#e53e3e' },
+    VP: { label: 'Void Parcel',             color: '#a0aec0' },
+    RC: { label: 'Reference Card',          color: '#cbd5e0' },
+  };
+
+  function typeColor(code) {
+    return (TYPE_META[code] || {}).color || '#a0aec0';
+  }
+
+  function fmtMoney(v) {
+    if (v == null || v === '') return '—';
+    return '$' + Number(v).toLocaleString('en-US');
+  }
+
+  /* ── Map init ── */
+  const map = L.map('map', {
+    center: NASHVILLE_CENTER,
+    zoom: 13,
+    minZoom: 11,
+    maxZoom: 19,
+    maxBounds: MAX_BOUNDS,
+    maxBoundsViscosity: 1.0,
+  });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  }).addTo(map);
+
+  /* ── State ── */
+  let allFeatures = [];
+  let geojsonLayer = null;
+  let dataMaxValue = 5000000;
+
+  /* ── Render filtered layer ── */
+  function renderLayer() {
+    const types  = getCbdValues('typeFilterWrap');
+    const subdivs = getCbdValues('subdivisionFilterWrap');
+    const minV  = parseInt(document.getElementById('minVal').value);
+    const maxV  = parseInt(document.getElementById('maxVal').value);
+    const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+    const filtered = allFeatures.filter(f => {
+      const p = f.properties;
+      if (types.length > 0 && !types.includes(p.parceltype)) return false;
+      if (subdivs.length > 0 && !subdivs.includes(p.subdivision)) return false;
+      const v = p.totalvalue || 0;
+      if (v < minV || v > maxV) return false;
+      if (query) {
+        const haystack = ((p.ownername || '') + ' ' + (p.adrlabel || '')).toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
+
+    if (geojsonLayer) map.removeLayer(geojsonLayer);
+
+    geojsonLayer = L.geoJSON(
+      { type: 'FeatureCollection', features: filtered },
+      {
+        style: f => ({
+          fillColor: typeColor(f.properties.parceltype),
+          fillOpacity: 0.55,
+          color: '#2d3748',
+          weight: 0.8,
+          opacity: 0.7,
+        }),
+        onEachFeature(f, layer) {
+          const p = f.properties;
+          const color = typeColor(p.parceltype);
+          const typeLabel = (TYPE_META[p.parceltype] || {}).label || p.parceltype || '—';
+          layer.bindPopup(`
+            <div class="popup-owner">${p.ownername || 'Unknown Owner'}</div>
+            <div class="popup-addr">${p.adrlabel || '—'} · ${p.adrcity || 'Nashville'}, AR ${p.adrzip5 || ''}</div>
+            <span class="popup-type-badge" style="background:${color}">${p.parceltype}</span>
+            <small style="color:#52606d;margin-left:4px">${typeLabel}</small>
+            <div style="margin-top:8px" class="popup-grid">
+              <span class="popup-key">Total Value</span>  <span class="popup-val">${fmtMoney(p.totalvalue)}</span>
+              <span class="popup-key">Land Value</span>   <span class="popup-val">${fmtMoney(p.landvalue)}</span>
+              <span class="popup-key">Improvements</span> <span class="popup-val">${fmtMoney(p.impvalue)}</span>
+              <span class="popup-key">Assessed</span>     <span class="popup-val">${fmtMoney(p.assessvalue)}</span>
+              <span class="popup-key">Tax Area (ac)</span><span class="popup-val">${p.taxarea != null ? Number(p.taxarea).toFixed(2) : '—'}</span>
+              <span class="popup-key">Tax Code</span>     <span class="popup-val">${p.taxcode || '—'}</span>
+            </div>
+            ${p.subdivision ? `<div style="margin-top:6px;font-size:11px;color:#718096">${p.subdivision}</div>` : ''}
+          `);
+
+          layer.on('mouseover', function () {
+            this.setStyle({ fillOpacity: 0.85, weight: 2, color: '#1a202c' });
+            this.bringToFront();
+          });
+          layer.on('mouseout', function () {
+            geojsonLayer.resetStyle(this);
+          });
+        },
+      }
+    ).addTo(map);
+
+    document.getElementById('count-badge').textContent =
+      filtered.length.toLocaleString() + ' parcel' + (filtered.length !== 1 ? 's' : '');
+  }
+
+  /* ── Build legend ── */
+  function buildLegend(presentTypes) {
+    const legend = document.getElementById('legend');
+    legend.innerHTML = '<strong>Parcel Type</strong>';
+    presentTypes.forEach(code => {
+      const meta = TYPE_META[code] || { label: code, color: '#a0aec0' };
+      const item = document.createElement('div');
+      item.className = 'legend-item';
+      item.innerHTML = `
+        <div class="legend-swatch" style="background:${meta.color}"></div>
+        <span><b>${code}</b> – ${meta.label}</span>
+      `;
+      legend.appendChild(item);
+    });
+  }
+
+  /* ── Slider label helpers ── */
+  function fmtSlider(v) {
+    v = parseInt(v);
+    if (v >= 1000000) return '$' + (v / 1000000).toFixed(v % 1000000 === 0 ? 0 : 1) + 'M';
+    if (v >= 1000)    return '$' + (v / 1000).toFixed(0) + 'K';
+    return '$' + v;
+  }
+
+  document.getElementById('minVal').addEventListener('input', function () {
+    document.getElementById('minValLabel').textContent = fmtSlider(this.value);
+    renderLayer();
+  });
+  document.getElementById('maxVal').addEventListener('input', function () {
+    document.getElementById('maxValLabel').textContent = fmtSlider(this.value);
+    renderLayer();
+  });
+  document.getElementById('searchInput').addEventListener('input', renderLayer);
+
+  /* ── Checkbox dropdown helpers ── */
+  function updateCbdLabel(wrap) {
+    const n = wrap.querySelectorAll('input[type=checkbox]:checked').length;
+    wrap.querySelector('.cbd-toggle').innerHTML = (n === 0 ? 'All' : n + ' selected') + ' <span>▾</span>';
+  }
+  function getCbdValues(wrapId) {
+    return Array.from(document.querySelectorAll('#' + wrapId + ' input[type=checkbox]:checked')).map(cb => cb.value);
+  }
+  function initCbd(wrapId) {
+    const wrap = document.getElementById(wrapId);
+    const btn = wrap.querySelector('.cbd-toggle');
+    const list = wrap.querySelector('.cbd-list');
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      document.querySelectorAll('.cbd-list').forEach(l => { if (l !== list) l.classList.add('hidden'); });
+      list.classList.toggle('hidden');
+    });
+    list.addEventListener('click', e => e.stopPropagation());
+    list.addEventListener('change', () => { updateCbdLabel(wrap); renderLayer(); });
+    document.addEventListener('click', () => list.classList.add('hidden'));
+  }
+  function resetCbd(wrapId) {
+    const wrap = document.getElementById(wrapId);
+    wrap.querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = false);
+    updateCbdLabel(wrap);
+  }
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    resetCbd('typeFilterWrap');
+    resetCbd('subdivisionFilterWrap');
+    document.getElementById('minVal').value = 0;
+    document.getElementById('maxVal').value = dataMaxValue;
+    document.getElementById('minValLabel').textContent = '$0';
+    document.getElementById('maxValLabel').textContent = fmtSlider(dataMaxValue);
+    document.getElementById('searchInput').value = '';
+    renderLayer();
+  });
+
+  /* ── Load data ── */
+  fetch('./arkansas_properties.json')
+    .then(r => r.json())
+    .then(data => {
+      allFeatures = data;
+
+      // Compute true max value for slider
+      dataMaxValue = data.reduce((mx, f) => Math.max(mx, f.properties.totalvalue || 0), 0);
+      dataMaxValue = Math.ceil(dataMaxValue / 50000) * 50000; // round up to nearest 50k
+      document.getElementById('maxVal').max = dataMaxValue;
+      document.getElementById('minVal').max = dataMaxValue;
+      document.getElementById('maxVal').value = dataMaxValue;
+      document.getElementById('maxValLabel').textContent = fmtSlider(dataMaxValue);
+
+      // Populate type filter
+      const presentTypes = [...new Set(data.map(f => f.properties.parceltype).filter(Boolean))].sort();
+      document.querySelector('#typeFilterWrap .cbd-list').innerHTML = presentTypes.map(code => {
+        const label = (TYPE_META[code] || {}).label || code;
+        return `<label><input type="checkbox" value="${code}"> ${code} – ${label}</label>`;
+      }).join('');
+      initCbd('typeFilterWrap');
+
+      // Populate subdivision filter
+      const presentSubdivs = [...new Set(data.map(f => f.properties.subdivision).filter(Boolean))].sort();
+      document.querySelector('#subdivisionFilterWrap .cbd-list').innerHTML = presentSubdivs.map(name =>
+        `<label><input type="checkbox" value="${name}"> ${name}</label>`
+      ).join('');
+      initCbd('subdivisionFilterWrap');
+
+      buildLegend(presentTypes);
+      renderLayer();
+      document.getElementById('loader').classList.add('hidden');
+    })
+    .catch(err => {
+      document.getElementById('loader').innerHTML =
+        `<div style="color:#fc8181;font-size:15px">Failed to load data</div>
+         <div style="font-size:12px;opacity:0.7">${err.message}</div>
+         <div style="font-size:11px;opacity:0.6;margin-top:8px">Serve the folder via a local web server<br>(e.g. <code>python -m http.server 8080</code>)</div>`;
+    });
+</script>
+</body>
+</html>

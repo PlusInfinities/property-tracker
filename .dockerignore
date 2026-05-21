@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+*.json
+*.csv
+!parcel_type_reference.csv
+!arkansas_properties_trimmed.csv
+!arkansas_properties.json

@@ -1,0 +1,7 @@
+FROM nginx:alpine
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY property_dashboard.html property_directory.html property_map.html \
+     arkansas_properties_trimmed.csv arkansas_properties.json \
+     parcel_type_reference.csv \
+     /usr/share/nginx/html/
